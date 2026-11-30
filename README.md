@@ -26,13 +26,18 @@ can list or reach other buckets.
 | Name | Description |
 | --- | --- |
 | `instance_id` | Omnistrate instance ID. It names every resource of the module. |
-| `project_id` | Nebius project of the deployment cell. |
-| `region` | Nebius region of the deployment cell, for example `us-north1`. It selects the S3 endpoint. |
-| `storage_class` | `STANDARD` or `ENHANCED_THROUGHPUT`. |
+| `region` | Nebius region of the deployment cell, for example `us-north1`. It selects the project, the storage class and the S3 endpoint. |
+| `project_ids_by_region` | Map from region to the project that holds the buckets of that region. |
+| `project_id` | Project to use when `project_ids_by_region` has no entry for `region`. |
+| `storage_class_by_region` | Map from region to `STANDARD` or `ENHANCED_THROUGHPUT`. Use `ENHANCED_THROUGHPUT` in regions where the tenant has no `STANDARD` quota. |
+| `storage_class` | Class to use when `storage_class_by_region` has no entry for `region`. The default is `ENHANCED_THROUGHPUT`. |
+
+The module fails at plan time when neither `project_ids_by_region` nor `project_id` gives a project
+for `region`.
 
 ## Outputs
 
-`bucket_name`, `bucket_region`, `s3_endpoint` (`https://storage.<region>.nebius.cloud`),
+`bucket_name`, `bucket_region`, `project_id`, `s3_endpoint` (`https://storage.<region>.nebius.cloud`),
 `writer_access_key_id`, `writer_secret_access_key`, `reader_access_key_id` and
 `reader_secret_access_key`. The secret keys are marked sensitive.
 

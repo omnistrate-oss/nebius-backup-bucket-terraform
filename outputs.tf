@@ -6,6 +6,10 @@ output "bucket_region" {
   value = var.region
 }
 
+output "project_id" {
+  value = local.project_id
+}
+
 # Nebius serves the S3 API at one endpoint per region.
 output "s3_endpoint" {
   value = "https://storage.${var.region}.nebius.cloud"

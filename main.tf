@@ -14,17 +14,28 @@
 # need: without it, HeadBucket returns 403 and Barman Cloud refuses to archive.
 
 locals {
-  name = "${var.instance_id}-pg-backup"
+  name          = "${var.instance_id}-pg-backup"
+  project_id    = lookup(var.project_ids_by_region, var.region, var.project_id)
+  storage_class = lookup(var.storage_class_by_region, var.region, var.storage_class)
+}
+
+resource "terraform_data" "project_check" {
+  lifecycle {
+    precondition {
+      condition     = local.project_id != ""
+      error_message = "No project for region ${var.region}: set project_ids_by_region or project_id."
+    }
+  }
 }
 
 resource "nebius_iam_v1_service_account" "writer" {
-  parent_id   = var.project_id
+  parent_id   = local.project_id
   name        = "${local.name}-writer"
   description = "Barman Cloud writer for the backups of ${var.instance_id}"
 }
 
 resource "nebius_iam_v1_group" "writer" {
-  parent_id = var.project_id
+  parent_id = local.project_id
   name      = "${local.name}-writer"
 }
 
@@ -34,13 +45,13 @@ resource "nebius_iam_v1_group_membership" "writer" {
 }
 
 resource "nebius_iam_v1_service_account" "reader" {
-  parent_id   = var.project_id
+  parent_id   = local.project_id
   name        = "${local.name}-reader"
   description = "Read-only access to the backups of ${var.instance_id}, used by restores"
 }
 
 resource "nebius_iam_v1_group" "reader" {
-  parent_id = var.project_id
+  parent_id = local.project_id
   name      = "${local.name}-reader"
 }
 
@@ -50,13 +61,13 @@ resource "nebius_iam_v1_group_membership" "reader" {
 }
 
 resource "nebius_storage_v1_bucket" "backups" {
-  parent_id         = var.project_id
+  parent_id         = local.project_id
   name              = local.name
   versioning_policy = "DISABLED"
 
   # force_storage_class makes the bucket ignore the x-amz-storage-class header,
   # so every upload uses the class that has quota.
-  default_storage_class = var.storage_class
+  default_storage_class = local.storage_class
   force_storage_class   = true
 
   bucket_policy = {
@@ -92,7 +103,7 @@ resource "nebius_iam_v1_access_permit" "reader" {
 
 # INLINE returns the secret in the API response so that Terraform can output it.
 resource "nebius_iam_v2_access_key" "writer" {
-  parent_id            = var.project_id
+  parent_id            = local.project_id
   name                 = "${local.name}-writer"
   description          = "S3 access key of the Barman Cloud writer for ${var.instance_id}"
   secret_delivery_mode = "INLINE"
@@ -105,7 +116,7 @@ resource "nebius_iam_v2_access_key" "writer" {
 }
 
 resource "nebius_iam_v2_access_key" "reader" {
-  parent_id            = var.project_id
+  parent_id            = local.project_id
   name                 = "${local.name}-reader"
   description          = "Read-only S3 access key for restores from ${var.instance_id}"
   secret_delivery_mode = "INLINE"
