@@ -26,6 +26,7 @@ can list or reach other buckets.
 | Name | Description |
 | --- | --- |
 | `instance_id` | Omnistrate instance ID. It names every resource of the module. |
+| `name_suffix` | Suffix of the resource names, which are `<instance_id>-<name_suffix>` plus `-writer` or `-reader`. The default `pg-backup` keeps the names of existing Postgres and MySQL instances. The Kafka plan sets `kafka-ts` for its tiered storage bucket. |
 | `region` | Nebius region of the deployment cell, for example `us-north1`. It selects the project, the storage class and the S3 endpoint. |
 | `project_ids_by_region` | Map from region to the project that holds the buckets of that region. |
 | `project_id` | Project to use when `project_ids_by_region` has no entry for `region`. |

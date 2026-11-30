@@ -14,7 +14,7 @@
 # need: without it, HeadBucket returns 403 and Barman Cloud refuses to archive.
 
 locals {
-  name          = "${var.instance_id}-pg-backup"
+  name          = "${var.instance_id}-${var.name_suffix}"
   project_id    = lookup(var.project_ids_by_region, var.region, var.project_id)
   storage_class = lookup(var.storage_class_by_region, var.region, var.storage_class)
 }

@@ -3,6 +3,14 @@ variable "instance_id" {
   type        = string
 }
 
+# The Postgres and MySQL plans keep the default. Other services pass their own
+# suffix, for example kafka-ts for the tiered storage bucket of a Kafka instance.
+variable "name_suffix" {
+  description = "Suffix of every resource name: the bucket, the service accounts, the groups and the access keys are named <instance_id>-<name_suffix>[-writer|-reader]."
+  type        = string
+  default     = "pg-backup"
+}
+
 variable "project_id" {
   description = "Nebius project for the bucket, the service accounts and the groups when project_ids_by_region has no entry for region."
   type        = string
