@@ -1,0 +1,101 @@
+# Backup storage for one Omnistrate Postgres instance.
+#
+# The module creates one Nebius Object Storage bucket and two credentials for it.
+# The writer credential belongs to the instance: the Barman Cloud plugin uses it
+# to archive WAL and to write base backups. The reader credential can only list
+# and read objects of this bucket. The backup workflow records it in the snapshot
+# metadata, so that a restore into a new instance can read the backups of this
+# instance.
+#
+# Nebius grants bucket access to IAM groups through the bucket policy. Each
+# credential therefore has its own service account and its own group, and the
+# bucket policy is the only grant that either group receives.
+
+locals {
+  name = "${var.instance_id}-pg-backup"
+}
+
+resource "nebius_iam_v1_service_account" "writer" {
+  parent_id   = var.project_id
+  name        = "${local.name}-writer"
+  description = "Barman Cloud writer for the backups of ${var.instance_id}"
+}
+
+resource "nebius_iam_v1_group" "writer" {
+  parent_id = var.project_id
+  name      = "${local.name}-writer"
+}
+
+resource "nebius_iam_v1_group_membership" "writer" {
+  parent_id = nebius_iam_v1_group.writer.id
+  member_id = nebius_iam_v1_service_account.writer.id
+}
+
+resource "nebius_iam_v1_service_account" "reader" {
+  parent_id   = var.project_id
+  name        = "${local.name}-reader"
+  description = "Read-only access to the backups of ${var.instance_id}, used by restores"
+}
+
+resource "nebius_iam_v1_group" "reader" {
+  parent_id = var.project_id
+  name      = "${local.name}-reader"
+}
+
+resource "nebius_iam_v1_group_membership" "reader" {
+  parent_id = nebius_iam_v1_group.reader.id
+  member_id = nebius_iam_v1_service_account.reader.id
+}
+
+resource "nebius_storage_v1_bucket" "backups" {
+  parent_id         = var.project_id
+  name              = local.name
+  versioning_policy = "DISABLED"
+
+  # force_storage_class makes the bucket ignore the x-amz-storage-class header,
+  # so every upload uses the class that has quota.
+  default_storage_class = var.storage_class
+  force_storage_class   = true
+
+  bucket_policy = {
+    rules = [
+      {
+        paths    = ["*"]
+        roles    = ["storage.editor"]
+        group_id = nebius_iam_v1_group.writer.id
+      },
+      {
+        paths    = ["*"]
+        roles    = ["storage.viewer"]
+        group_id = nebius_iam_v1_group.reader.id
+      },
+    ]
+  }
+}
+
+# INLINE returns the secret in the API response so that Terraform can output it.
+resource "nebius_iam_v2_access_key" "writer" {
+  parent_id            = var.project_id
+  name                 = "${local.name}-writer"
+  description          = "S3 access key of the Barman Cloud writer for ${var.instance_id}"
+  secret_delivery_mode = "INLINE"
+  account = {
+    service_account = {
+      id = nebius_iam_v1_service_account.writer.id
+    }
+  }
+  depends_on = [nebius_iam_v1_group_membership.writer]
+}
+
+resource "nebius_iam_v2_access_key" "reader" {
+  parent_id            = var.project_id
+  name                 = "${local.name}-reader"
+  description          = "Read-only S3 access key for restores from ${var.instance_id}"
+  secret_delivery_mode = "INLINE"
+  account = {
+    service_account = {
+      id = nebius_iam_v1_service_account.reader.id
+    }
+  }
+  depends_on = [nebius_iam_v1_group_membership.reader]
+}
