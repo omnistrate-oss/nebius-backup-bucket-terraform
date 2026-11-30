@@ -13,9 +13,9 @@ variable "region" {
   type        = string
 }
 
-# The nebius-poc tenant has no STANDARD storage quota in us-north1, and it has
-# 10 TiB of ENHANCED_THROUGHPUT quota there. ENHANCED_THROUGHPUT costs more per
-# GiB than STANDARD, so set STANDARD in regions that have STANDARD quota.
+# A bucket can use STANDARD only in regions where the tenant has STANDARD
+# storage quota. ENHANCED_THROUGHPUT costs more per GiB than STANDARD, so set
+# STANDARD in regions that have STANDARD quota.
 variable "storage_class" {
   description = "Object Storage class for every object of the bucket: STANDARD or ENHANCED_THROUGHPUT."
   type        = string

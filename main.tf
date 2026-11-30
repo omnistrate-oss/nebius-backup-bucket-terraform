@@ -7,9 +7,11 @@
 # metadata, so that a restore into a new instance can read the backups of this
 # instance.
 #
-# Nebius grants bucket access to IAM groups through the bucket policy. Each
-# credential therefore has its own service account and its own group, and the
-# bucket policy is the only grant that either group receives.
+# Nebius grants bucket access to IAM groups. Each credential therefore has its
+# own service account and its own group. The bucket policy grants each group
+# access to the objects of the bucket. An access permit on the bucket grants the
+# same role on the bucket itself, which bucket-level calls such as HeadBucket
+# need: without it, HeadBucket returns 403 and Barman Cloud refuses to archive.
 
 locals {
   name = "${var.instance_id}-pg-backup"
@@ -73,6 +75,21 @@ resource "nebius_storage_v1_bucket" "backups" {
   }
 }
 
+# The access permits are scoped to this bucket. The writer can check the bucket
+# and list, read, write and delete its objects. The reader can check the bucket
+# and list and read its objects.
+resource "nebius_iam_v1_access_permit" "writer" {
+  parent_id   = nebius_iam_v1_group.writer.id
+  resource_id = nebius_storage_v1_bucket.backups.id
+  role        = "storage.editor"
+}
+
+resource "nebius_iam_v1_access_permit" "reader" {
+  parent_id   = nebius_iam_v1_group.reader.id
+  resource_id = nebius_storage_v1_bucket.backups.id
+  role        = "storage.viewer"
+}
+
 # INLINE returns the secret in the API response so that Terraform can output it.
 resource "nebius_iam_v2_access_key" "writer" {
   parent_id            = var.project_id
@@ -84,7 +101,7 @@ resource "nebius_iam_v2_access_key" "writer" {
       id = nebius_iam_v1_service_account.writer.id
     }
   }
-  depends_on = [nebius_iam_v1_group_membership.writer]
+  depends_on = [nebius_iam_v1_group_membership.writer, nebius_iam_v1_access_permit.writer]
 }
 
 resource "nebius_iam_v2_access_key" "reader" {
@@ -97,5 +114,5 @@ resource "nebius_iam_v2_access_key" "reader" {
       id = nebius_iam_v1_service_account.reader.id
     }
   }
-  depends_on = [nebius_iam_v1_group_membership.reader]
+  depends_on = [nebius_iam_v1_group_membership.reader, nebius_iam_v1_access_permit.reader]
 }

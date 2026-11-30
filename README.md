@@ -15,8 +15,11 @@ For one instance, the module creates:
 - a reader service account, group and access key with `storage.viewer` on the bucket only, used
   when another instance restores from this instance's backups.
 
-The bucket policy is the only grant that either group receives. Neither key can list or reach other
-buckets.
+Each group receives its role twice, and both grants are scoped to this bucket. The bucket policy
+grants the role on the objects of the bucket. An access permit on the bucket grants the same role on
+the bucket itself, which bucket-level calls such as `HeadBucket` need. Barman Cloud calls
+`HeadBucket` before it archives WAL, and without the permit Nebius answers it with 403. Neither key
+can list or reach other buckets.
 
 ## Inputs
 
