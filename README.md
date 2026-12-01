@@ -1,9 +1,15 @@
-# nebius-postgres-backup-terraform
+# nebius-backup-bucket-terraform
 
-This Terraform module creates the Nebius Object Storage bucket and the credentials that the
-Omnistrate Postgres (CloudNativePG) service on Nebius uses for backups. The Omnistrate plan runs
-the module once per instance, and the CNPG Barman Cloud plugin archives WAL and base backups to
-the bucket.
+This Terraform module creates a Nebius Object Storage bucket and the credentials that one instance
+of an Omnistrate managed service on Nebius uses for it. The Omnistrate plans run the module once per
+instance. The Postgres plan archives WAL and base backups to the bucket with the CloudNativePG
+Barman Cloud plugin, the MySQL plan stores its XtraBackup backups there, and the Kafka plan uses the
+bucket for tiered storage.
+
+The module was first published as `omnistrate-oss/nebius-postgres-backup-terraform`. That
+repository keeps its history and stays available, so plans that pin one of its commits keep
+working. This repository holds the same history, so every commit of the old repository has the same
+SHA here.
 
 ## Resources
 
@@ -11,22 +17,22 @@ For one instance, the module creates:
 
 - a bucket named after the instance, with every object in the configured storage class;
 - a writer service account, group and access key with `storage.editor` on the bucket only, used by
-  Barman for WAL archiving and backups;
+  the instance to write its backups or its tiered data;
 - a reader service account, group and access key with `storage.viewer` on the bucket only, used
   when another instance restores from this instance's backups.
 
 Each group receives its role twice, and both grants are scoped to this bucket. The bucket policy
 grants the role on the objects of the bucket. An access permit on the bucket grants the same role on
-the bucket itself, which bucket-level calls such as `HeadBucket` need. Barman Cloud calls
-`HeadBucket` before it archives WAL, and without the permit Nebius answers it with 403. Neither key
-can list or reach other buckets.
+the bucket itself, which bucket-level calls such as `HeadBucket` need. Barman Cloud, for example,
+calls `HeadBucket` before it archives WAL, and without the permit Nebius answers it with 403.
+Neither key can list or reach other buckets.
 
 ## Inputs
 
 | Name | Description |
 | --- | --- |
 | `instance_id` | Omnistrate instance ID. It names every resource of the module. |
-| `name_suffix` | Suffix of the resource names, which are `<instance_id>-<name_suffix>` plus `-writer` or `-reader`. The default `pg-backup` keeps the names of existing Postgres and MySQL instances. The Kafka plan sets `kafka-ts` for its tiered storage bucket. |
+| `name_suffix` | Suffix of the resource names, which are `<instance_id>-<name_suffix>` plus `-writer` or `-reader`. The default is `pg-backup`, which the Postgres and MySQL plans use. The Kafka plan sets `kafka-ts` for its tiered storage bucket. |
 | `region` | Nebius region of the deployment cell, for example `us-north1`. It selects the project, the storage class and the S3 endpoint. |
 | `project_ids_by_region` | Map from region to the project that holds the buckets of that region. |
 | `project_id` | Project to use when `project_ids_by_region` has no entry for `region`. |
@@ -46,3 +52,10 @@ for `region`.
 
 Nebius refuses to delete a bucket that still holds objects. The Omnistrate delete workflow empties
 the bucket before Terraform destroys it.
+
+## Renaming resources
+
+Every resource name contains `name_suffix`, and Nebius replaces a bucket whose name changes. A plan
+must therefore never change `name_suffix` for an instance that already has a bucket, because the
+upgrade would destroy the bucket together with its backups. A plan that wants a different suffix can
+use it only for instances created after the change.

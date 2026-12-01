@@ -5,6 +5,8 @@ variable "instance_id" {
 
 # The Postgres and MySQL plans keep the default. Other services pass their own
 # suffix, for example kafka-ts for the tiered storage bucket of a Kafka instance.
+# Changing the suffix of an existing instance renames, and therefore replaces,
+# its bucket, so a plan must keep the suffix that an instance was created with.
 variable "name_suffix" {
   description = "Suffix of every resource name: the bucket, the service accounts, the groups and the access keys are named <instance_id>-<name_suffix>[-writer|-reader]."
   type        = string

@@ -1,11 +1,11 @@
-# Backup storage for one Omnistrate Postgres instance.
+# Object storage for one instance of an Omnistrate managed service on Nebius.
 #
 # The module creates one Nebius Object Storage bucket and two credentials for it.
-# The writer credential belongs to the instance: the Barman Cloud plugin uses it
-# to archive WAL and to write base backups. The reader credential can only list
-# and read objects of this bucket. The backup workflow records it in the snapshot
-# metadata, so that a restore into a new instance can read the backups of this
-# instance.
+# The writer credential belongs to the instance, which writes its backups (or,
+# for Kafka, its tiered log segments) with it. The reader credential can only
+# list and read objects of this bucket. A backup workflow can record it in the
+# snapshot metadata, so that a restore into a new instance can read the backups
+# of this instance.
 #
 # Nebius grants bucket access to IAM groups. Each credential therefore has its
 # own service account and its own group. The bucket policy grants each group
