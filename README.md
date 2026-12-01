@@ -21,11 +21,15 @@ For one instance, the module creates:
 - a reader service account, group and access key with `storage.viewer` on the bucket only, used
   when another instance restores from this instance's backups.
 
-Each group receives its role twice, and both grants are scoped to this bucket. The bucket policy
-grants the role on the objects of the bucket. An access permit on the bucket grants the same role on
-the bucket itself, which bucket-level calls such as `HeadBucket` need. Barman Cloud, for example,
-calls `HeadBucket` before it archives WAL, and without the permit Nebius answers it with 403.
-Neither key can list or reach other buckets.
+Each group receives its role through an access permit on the bucket, which covers both bucket-level
+calls such as `HeadBucket` and the objects of the bucket. Neither key can list or reach other
+buckets.
+
+The bucket has no bucket policy. Nebius counts every bucket policy against the
+`iam.storageaccesspolicy.count` quota, which is 10 per region, and does not count access permits.
+Commits up to `a948c1c` also set a bucket policy with the same two grants. Upgrading an instance from
+such a commit removes the policy in place: the bucket keeps its ID and its objects, and the region's
+policy count drops by one.
 
 ## Inputs
 

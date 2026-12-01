@@ -8,10 +8,16 @@
 # of this instance.
 #
 # Nebius grants bucket access to IAM groups. Each credential therefore has its
-# own service account and its own group. The bucket policy grants each group
-# access to the objects of the bucket. An access permit on the bucket grants the
-# same role on the bucket itself, which bucket-level calls such as HeadBucket
-# need: without it, HeadBucket returns 403 and Barman Cloud refuses to archive.
+# own service account and its own group. An access permit on the bucket grants
+# each group its role on the bucket and on all of its objects: the writer can
+# check the bucket and list, read, write and delete its objects, and the reader
+# can check the bucket and list and read its objects. Neither can list or reach
+# other buckets.
+#
+# The bucket has no bucket policy. Each bucket policy counts against the
+# iam.storageaccesspolicy.count quota, which is 10 per region, while access
+# permits do not. Removing the policy from an existing bucket is an in-place
+# update that keeps the bucket and its objects.
 
 locals {
   name          = "${var.instance_id}-${var.name_suffix}"
@@ -69,26 +75,10 @@ resource "nebius_storage_v1_bucket" "backups" {
   # so every upload uses the class that has quota.
   default_storage_class = local.storage_class
   force_storage_class   = true
-
-  bucket_policy = {
-    rules = [
-      {
-        paths    = ["*"]
-        roles    = ["storage.editor"]
-        group_id = nebius_iam_v1_group.writer.id
-      },
-      {
-        paths    = ["*"]
-        roles    = ["storage.viewer"]
-        group_id = nebius_iam_v1_group.reader.id
-      },
-    ]
-  }
 }
 
-# The access permits are scoped to this bucket. The writer can check the bucket
-# and list, read, write and delete its objects. The reader can check the bucket
-# and list and read its objects.
+# The access permits are scoped to this bucket and are the only grants of the
+# two groups.
 resource "nebius_iam_v1_access_permit" "writer" {
   parent_id   = nebius_iam_v1_group.writer.id
   resource_id = nebius_storage_v1_bucket.backups.id
